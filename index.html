@@ -26,7 +26,7 @@ body.portrait #wrap{visibility:hidden}
 <script>
 (function(){const f=document.getElementById('game'),W=1280,H=720;
 function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight;
-  document.body.classList.toggle('portrait',h>w);
+  document.body.classList.toggle('portrait',h>w&&matchMedia('(pointer:coarse)').matches);   // el aviso de girar solo en pantallas táctiles; en un ordenador con la ventana estrecha se ve el juego con bandas
   const k=Math.min(w/W,h/H),x=(w-W*k)/2,y=(h-H*k)/2;
   f.style.transform=`translate(${x}px,${y}px) scale(${k})`;}
 fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
