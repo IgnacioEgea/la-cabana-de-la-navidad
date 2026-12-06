@@ -1159,6 +1159,9 @@ body:has(#sheet:not([hidden])) #quest{opacity:0!important;pointer-events:none!im
 /* final: «Volver a empezar» reserva su hueco y aparece con un fundido (3-dic) */
 #fin .fin-again{transition:opacity .7s ease,visibility 0s}
 #fin .fin-again.fin-wait{visibility:hidden;opacity:0;transition:none}
+/* avisos bajo los campos (nombre, deseos, foto): legibles sobre cualquier fondo, como los de guardar/enviar (6-dic) */
+.field .hint:empty{display:none}
+.field .hint:not(:empty){background:rgba(30,14,40,.62);border-radius:12px;padding:5px 14px;color:#fff1cf;font-family:"Fraunces",Georgia,serif;font-weight:600;font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.6);box-sizing:border-box}
 /* botones del libro un pelín más pequeños (3-dic) */
 .bk-ctl .btn{font-size:max(15px,calc(var(--pw)*.039))!important;padding:10px 24px!important;min-height:40px!important}
 </style>
@@ -1434,7 +1437,7 @@ let runId=0,pend=new Set(),paused=false,ff=false,replay=[],replayLeft=0,log=[],c
 function sleep(ms){if(ff)return Promise.resolve();const my=runId;return new Promise((res,rej)=>{let left=ms,last=performance.now();const o={rej};pend.add(o);
   const tick=()=>{if(my!==runId)return;const now=performance.now();if(!paused)left-=now-last;last=now;if(left<=0){pend.delete(o);res();}else o.t=setTimeout(tick,Math.min(left,50));};
   o.t=setTimeout(tick,Math.min(ms,50));});}
-function abortRun(){needTap=false;tapRes=null;$('box')?.classList.remove('await');runId++;pend.forEach(o=>{clearTimeout(o.t);o.rej(ABORT);});pend.clear();}
+function abortRun(){needTap=false;tapRes=null;{const c=$('choices');if(c)c.innerHTML='';}$('box')?.classList.remove('await');runId++;pend.forEach(o=>{clearTimeout(o.t);o.rej(ABORT);});pend.clear();}
 const state={};
 
 // nieve
@@ -1597,12 +1600,22 @@ function askText(ph,btn){return new Promise(res=>{const c=$('choices');c.innerHT
 function letterIntro(){
   const s=state,A=s.answers||{};
   const to=s.who==='Papá Noel'?'Querido Papá Noel:':`Querido Rey ${s.who}:`;
-  const edad=s.age==='Más de 12'?'tengo más de 12 años':`tengo ${s.age} años`;
+  const edad=s.age==='Más de 12'?'tengo más de 12 años':s.age==='0'?'tengo menos de un año':s.age==='1'?'tengo 1 año':`tengo ${s.age} años`;
   const bien=A.bien==='Regular'?'Este año me he esforzado por portarme bien':A.bien==='Casi siempre'?'Este año me he portado bien casi siempre':'Este año me he portado muy bien';
   const cole=A.cole==='Regular'?'en el cole sigo aprendiendo':A.cole==='Bien'?'en el cole voy bien':'en el cole me va genial';
   const herm=s.siblings==='0'?'':s.siblings==='1'?' Quiero mucho a mi hermano o hermana.':' Quiero mucho a mis hermanos.';
   return `${to} Me llamo ${s.name} y ${edad}. ${bien} y ${cole}.${herm} Para esta Navidad me gustaría:`;
 }
+// la carta encoge la letra si no cabe entre el borde de arriba y los botones/diálogo de abajo (con muchos deseos se salía del papel) (6-dic)
+function fitLetter(){const L=$('letter');if(!L||L.hidden||L.classList.contains('fold'))return;
+  L.style.fontSize='';const bx=$('box'),ch=$('choices'),sr=$('stage').getBoundingClientRect();
+  let lim=sr.bottom-8;if(!bx.hidden){const r=bx.getBoundingClientRect();if(r.height)lim=Math.min(lim,r.top-8);}
+  const cr=ch.getBoundingClientRect();if(ch.children.length&&cr.height)lim=Math.min(lim,cr.top-8);
+  let fs=parseFloat(getComputedStyle(L).fontSize),n=0;
+  while((L.getBoundingClientRect().bottom>lim||L.scrollHeight>L.clientHeight+1)&&fs>13&&n++<30){fs-=.5;L.style.fontSize=fs+'px';}}
+{let fq=0;const q=()=>{if(fq)return;fq=requestAnimationFrame(()=>{fq=0;fitLetter();});};
+ addEventListener('DOMContentLoaded',()=>{const L=$('letter');new MutationObserver(q).observe(L,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true,characterData:true});
+  new MutationObserver(q).observe($('choices'),{childList:true});new MutationObserver(q).observe($('box'),{attributes:true,attributeFilter:['hidden']});addEventListener('resize',q);});}
 function askList(){setHand(null);return new Promise(res=>{const c=$('choices');c.innerHTML='';const list=$('l-list');
   const items=[...list.querySelectorAll('li')].map(li=>li.firstChild.textContent);
   const f=document.createElement('form');f.className='field';
@@ -1769,6 +1782,10 @@ function wrapAsk(fn,onReplay){return(...a)=>{
   endReplay();const my=runId;
   return new Promise((res,rej)=>{const o={rej};pend.add(o);fn(...a).then(v=>{if(my!==runId)return;pend.delete(o);needTap=false;tapRes=null;$('box').classList.remove('await');log.push(v);updateHud();$('box').hidden=true;$('stage').classList.remove('exploring','inspecting');$('hint').hidden=true;document.querySelectorAll('.hot.seen').forEach(h=>h.classList.remove('seen'));res(v);});});};}
 const rawAsk=ask;
+// Al repetir escena / volver atrás / empezar de nuevo, la partida anterior se corta: sus frases y botones pendientes ya no
+// deben seguir (antes una frase vieja terminaba y su pregunta pisaba los botones de la nueva y el juego se quedaba atascado) (6-dic)
+{const _say=say;say=async(...a)=>{const r=runId;await _say(...a);if(r!==runId)await new Promise(()=>{});};
+ const _ak=askKeep;askKeep=(...a)=>{const r=runId;return _ak(...a).then(v=>r===runId?v:new Promise(()=>{}));};}
 const INFO={
  despacho:['Esa puerta verde es el despacho del Elfo Mayor. Allí guarda todas las cartas de los niños... ¡ahora iremos!'],
  guirnaldas:['Las colgamos el primer día de diciembre. Cada luz se enciende sola cuando un niño del mundo sonríe. ¡Por eso nunca se apagan!'],
@@ -1971,7 +1988,8 @@ async function endBook(){
   resetVisuals();setHand(null);$('hud').hidden=true;$('title').classList.add('diving');$('title').hidden=false;
   const sc=$('bkscene');sc.style.transition='none';sc.style.transform='';
   bk.classList.add('instant');bk.classList.add('open');$('leaf0').classList.add('flip');$('leaf1').classList.add('flip');bk.classList.add('p2');bk.classList.remove('fin');$('leaf0').style.visibility='hidden';
-  $('pg-base-in').innerHTML=`<h2>Fin del capítulo</h2><p class="drop">Con la carta entregada y el corazón calentito, ${state.name||'nuestro visitante'} volvió a casa siguiendo sus propias huellas en la nieve.</p><p>Y dicen que esta Navidad, en una cabaña que no sale en ningún mapa, un elfo muy mayor sonríe cada vez que lee su nombre.</p><div class="num">Fin</div>`;
+  {const pl=(state.kidsN||1)>1,nm=String(state.name||'nuestro visitante').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));   // varios hermanos: verbo en plural; el nombre se escapa (6-dic)
+  $('pg-base-in').innerHTML=`<h2>Fin del capítulo</h2><p class="drop">Con la carta entregada y el corazón calentito, ${nm} ${pl?'volvieron':'volvió'} a casa siguiendo sus propias huellas en la nieve.</p><p>Y dicen que esta Navidad, en una cabaña que no sale en ningún mapa, un elfo muy mayor sonríe cada vez que lee ${pl?'sus nombres':'su nombre'}.</p><div class="num">Fin</div>`;}
   $('exl-name').textContent=state.name||'';
   $('fin').hidden=true;bkBtn([]);$('leaf0').style.visibility='';void bk.offsetWidth;bk.classList.remove('instant');sc.style.transition='';
   $('title').classList.remove('diving');await sleep(1200);F.style.transition='opacity 2.8s cubic-bezier(.4,0,.3,1)';F.classList.remove('on','snowy');await sleep(900);setTimeout(()=>{F.style.transition='';F.classList.remove('warm');},2100);if(matchMedia('(max-aspect-ratio:1/1)').matches){bk.classList.remove('p2');await sleep(1200);}bkBtn(['b-close']);$('b-close').focus();
@@ -2040,7 +2058,7 @@ async function run(){
   // ESCENA 3: interior y elección
   cp(1);
   await say(null,'Dentro huele a galletas y se oye crepitar el fuego.');
-  await say('Elfo Ramiro','¡Ponte cómodo y echa un vistazo! Cuando quieras, háblame.');
+  await say('Elfo Ramiro','¡Ponte a gusto y echa un vistazo! Cuando quieras, háblame.');
   await explore();
   let vuelta=0;
   while(true){
@@ -2051,7 +2069,7 @@ async function run(){
     await explore();
   }
   // ===== Hermanos: cada uno hace su propia visita (con su personaje favorito) y su propia carta =====
-  const kids=[];let nSib=0;
+  const kids=[];let nSib=0,firstSib='0';
   for(let k=0;k<6;k++){
   if(k>0){
     await warmFade(()=>{$('visit').hidden=true;const hh=$('hero');hh.innerHTML='';hh.dataset.who='';intr.hidden=false;cam(intr,{ms:0});});
@@ -2063,7 +2081,7 @@ async function run(){
     await say('Elfo Ramiro','¡Los Reyes Magos! Han llegado esta mañana en sus camellos. ¿A cuál de los tres quieres ver?');
     state.who=await ask([{label:'Melchor'},{label:'Gaspar'},{label:'Baltasar'}]);
   }
-  await say('Elfo Ramiro',`¡Genial! ${state.who==='Papá Noel'?'Papá Noel':state.who} se va a poner muy contento. ¡Sígueme!`);
+  await say('Elfo Ramiro',`¡Genial! ${state.who==='Papá Noel'?'Papá Noel':'El Rey '+state.who} se va a poner muy contento. ¡Sígueme!`);
   await ask([{label:'Seguir al elfo',cls:'green'}]);
   if(ff){intr.hidden=true;$('office').hidden=false;}
   else{intr.classList.add('walking');focus(intr,160,560,1,1.14,2600);const F=$('fade');F.classList.add('warm');F.style.transition='opacity 1.5s ease-in';await sleep(1200);F.classList.add('on');await sleep(1600);
@@ -2073,7 +2091,7 @@ async function run(){
   const sheet=$('sheet');['f-name','f-age','f-sib','f-home','f-who'].forEach(i=>$(i).textContent='');
   if(k===0){
   await say('Elfo Mayor','¡Ejem, ejem! Pasa, este es mi despacho. Yo me encargo de que todas las cartas lleguen a tiempo.');
-  await say('Elfo Mayor','Curiosea lo que quieras. Cuando estés listo, háblame y te apunto en mi ficha.');
+  await say('Elfo Mayor','Curiosea lo que quieras. Cuando quieras, háblame y te apunto en mi ficha.');
   await explore('office');
   await say('Elfo Mayor','¡Muy bien! Voy a apuntar unas cositas.');
   }else await say('Elfo Mayor','¡Otra visita! Qué bien. Voy a hacerte una ficha nueva, solo para ti.');
@@ -2083,10 +2101,15 @@ async function run(){
   state.name=await askText('Escribe tu nombre','Listo');$('f-name').textContent=state.name;
   await say('Elfo Mayor',`¡${state.name}! Qué nombre tan bonito. ¿Y cuántos años tienes?`);
   state.age=await ask(['0','1','2','3','4','5','6','7','8','9','10','11','12','Más de 12'].map(a=>({label:a})));$('f-age').textContent=state.age==='Más de 12'?'más de 12':state.age==='0'?'menos de 1 año':state.age==='1'?'1 año':state.age+' años';
+  // los hermanos que vienen después no repiten la pregunta: son de la misma familia que el primero (6-dic)
+  if(k>0){state.siblings=firstSib;$('f-sib').textContent=firstSib==='1'?'1':firstSib;}
+  else{
   await say('Elfo Mayor','¿Tienes hermanos o hermanas?');
   const sib=await ask([{label:'Sí',cls:'green'},{label:'No',cls:'red'}]);
   if(sib==='Sí'){await say('Elfo Mayor','¡Qué divertido! ¿Cuántos?');const n=await ask(['1','2','3','4 o más'].map(a=>({label:a})));state.siblings=n;$('f-sib').textContent=n==='1'?'1':n;}
   else{state.siblings='0';$('f-sib').textContent='no';}
+  firstSib=state.siblings;
+  }
   await say('Elfo Mayor','Y en casa... ¿quién te cuida y te prepara la merienda?');
   state.home=await ask([{label:'Mamá y papá'},{label:'Mamá'},{label:'Papá'},{label:'Otra persona de mi familia'},{label:'Prefiero no decirlo'}]);
   $('f-home').textContent=state.home==='Prefiero no decirlo'?'—':state.home.toLowerCase();
@@ -2099,15 +2122,15 @@ async function run(){
   // ESCENAS 5-7: el elfo se va y aparece el personaje
   await say('Elfo Mayor','¡Voy a avisar! Espera aquí un momentito...');
   await sleep(500);
-  await warmFade(()=>{$('office').hidden=true;$('visit').hidden=false;drawHero(state.who);});
+  await warmFade(()=>{$('office').hidden=true;$('visit').hidden=false;drawHero(state.who,HKEY[state.who]+(state.who==='Papá Noel'?'-rie.webp':'-saluda.webp'));});   // aparece ya con la pose del saludo: así no cambia de postura nada más entrar (6-dic)
   const hero=$('hero');hero.style.opacity=1;hero.style.transform='none';
   cp(3);
   const H=state.who==='Papá Noel'?'Papá Noel':'Rey '+state.who;state.answers={};
   await say(H,`${state.who==='Papá Noel'?'¡Jo, jo, jo! ':''}¡Hola, ${state.name}! Me han dicho que has venido a verme. ¡Qué alegría!`);
   await ask([{label:'¡Hola!'}]);
   // una frase más con la misma pose del saludo (Noel: risa; Reyes: saludo) para que no cambie tan rápido (3-dic)
-  await say(H,state.who==='Papá Noel'?'¡Jo, jo! Pasa, pasa, ponte cómodo junto al fuego, que fuera hace muchísimo frío.':'¡Hola, hola! Pasa y ponte cómodo, que has hecho un viaje muy largo hasta aquí.');
-  await say(H,'Mira mi sala todo lo que quieras. Cuando estés listo, tócame y seguimos charlando.');
+  await say(H,state.who==='Papá Noel'?'¡Jo, jo! Pasa, pasa, ponte a gusto junto al fuego, que fuera hace muchísimo frío.':'¡Hola, hola! Pasa y ponte a gusto, que has hecho un viaje muy largo hasta aquí.');
+  await say(H,'Mira mi sala todo lo que quieras. Cuando quieras, tócame y seguimos charlando.');
   await explore('visit');
   await say(H,'Cuéntame, ¿te has portado bien este año?');
   let a=state.answers.bien=await ask([{label:'¡Sí, mucho!',cls:'green'},{label:'Casi siempre'},{label:'Regular',cls:'red'}]);
@@ -2197,6 +2220,7 @@ async function run(){
   if((await ask([{label:'Sí, ahora le toca a otro',cls:'green'},{label:'No, ya estamos todos',cls:'red'}]))!=='Sí, ahora le toca a otro')break;
   }
   if(kids.length>1)state.name=kids.slice(0,-1).join(', ')+' y '+kids[kids.length-1];
+  state.kidsN=kids.length;
   await endBook();
   // al volver a empezar: fundido cálido y claro, como el resto de escenas
   {const F=$('fade');F.classList.add('warm');F.style.transition='opacity 1.2s cubic-bezier(.45,0,.55,1)';F.classList.add('on');await sleep(1250);
