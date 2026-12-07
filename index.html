@@ -11,6 +11,10 @@
 html,body{margin:0;height:100%;background:#120a26;overflow:hidden;touch-action:manipulation}
 #wrap{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,#2a1a55,#120a26 75%)}
 #game{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;background:#241a5e;display:block}
+/* con zoom (Chrome, Edge, Safari, Firefox 126+) el juego se dibuja a la resolución real de la pantalla: sin las rayitas
+   que salían en los marcos de diálogos y botones al escalar con transform (7-dic) */
+#wrap.z{display:grid;place-items:center}
+#wrap.z #game{position:static}
 #rot{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:28px;
   background:radial-gradient(ellipse at 50% 45%,#3d2878,#1b1040 72%);color:#fff1cf;font:italic 700 24px "Fraunces",Georgia,serif;text-align:center;padding:24px;z-index:2}
 #rot svg{width:110px;height:110px;animation:turn 2.4s ease-in-out infinite}
@@ -24,11 +28,11 @@ body.portrait #wrap{visibility:hidden}
 <div id="rot" role="alert"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="30" y="12" width="40" height="76" rx="8" fill="none" stroke="#ffd76b" stroke-width="5"/><circle cx="50" cy="79" r="3.5" fill="#ffd76b"/></svg>
 <div>Gira el móvil para jugar<br><small>La Cabaña de la Navidad se juega en horizontal</small></div></div>
 <script>
-(function(){const f=document.getElementById('game'),W=1280,H=720;
+(function(){const f=document.getElementById('game'),W=1280,H=720,Z=window.CSS&&CSS.supports('zoom','2');if(Z)document.getElementById('wrap').classList.add('z');
 function fit(){const vv=window.visualViewport,w=vv?vv.width:innerWidth,h=vv?vv.height:innerHeight;
   document.body.classList.toggle('portrait',h>w&&matchMedia('(pointer:coarse)').matches);   // el aviso de girar solo en pantallas táctiles; en un ordenador con la ventana estrecha se ve el juego con bandas
   const k=Math.min(w/W,h/H),x=(w-W*k)/2,y=(h-H*k)/2;
-  f.style.transform=`translate(${x}px,${y}px) scale(${k})`;}
+  if(Z){f.style.zoom=k;}else f.style.transform=`translate(${x}px,${y}px) scale(${k})`;}
 fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
 if(window.visualViewport)visualViewport.addEventListener('resize',fit);
 f.addEventListener('load',()=>{try{f.contentWindow.focus();}catch(e){}});
