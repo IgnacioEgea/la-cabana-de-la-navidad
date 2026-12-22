@@ -1,8 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><link rel="preload" as="image" href="assets/interfaz/menu-fondo.webp">
 </head><body>
-<!-- DEBUG-REINICIO (temporal, borrar antes de la salida) -->
-<button id="dbg-reset" type="button" style="position:fixed;top:8px;left:8px;z-index:2147483647;padding:6px 10px;font:600 13px system-ui,sans-serif;background:#e8343f;color:#fff;border:2px solid #fff;border-radius:8px;cursor:pointer;opacity:.85" onclick="try{localStorage.clear()}catch(e){}try{sessionStorage.clear()}catch(e){}location.reload()">↺ Reiniciar</button>
-<!-- /DEBUG-REINICIO -->
 <div id="loader" role="status" aria-live="polite"><div class="ld-in"><div class="ld-t">Preparando el cuento…</div><div class="ld-bar"><i id="ld-fill"></i></div><div class="ld-s" id="ld-pc">0%</div></div></div>
 
 <title>La Cabaña de la Navidad</title>
@@ -1656,7 +1653,7 @@ function cartoon(img,w,h){
 // Ilustración única (bg-foto-familia): el retrato del niño, pintado por los elfos, va detrás del hueco del marco dorado.
 async function makePortrait(img){
   const IW=1600,IH=1195;                                        // tamaño de la ilustración
-  const HOLE=[686,550,271,276];                                // hueco del marco dorado (x,y,ancho,alto) en la ilustración
+  const HOLE=[686,549,271,276];                                // hueco del marco dorado (x,y,ancho,alto) en la ilustración
   const W=1400,PX=44,PY=44,PW=W-2*PX,PH=Math.round(PW*IH/IW),H=PY+PH+262;   // tarjeta y ventana de la foto
   const Q=2;                                                   // la tarjeta se pinta al doble de resolución para que el retrato no pierda calidad
   const cv=document.createElement('canvas');cv.width=W*Q;cv.height=H*Q;const x=cv.getContext('2d');x.scale(Q,Q);x.imageSmoothingQuality='high';
@@ -2544,6 +2541,13 @@ $('b-fill').addEventListener('click',toggleFill);fitScenes();
     // animaciones: el giro de página y los gestos se ejecutan una vez en vacío para compilarlos
     try{const lf=$('leaf0');if(lf&&lf.animate){const a=lf.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(-1deg)'}],{duration:60});await a.finished.catch(()=>{});}}catch(e){}
     try{fitPages();}catch(e){}
+    // el libro se abre y pasa la página una vez, rápido y tapado por la pantalla de carga: así la tarjeta gráfica ya tiene
+    // las hojas, sombras y texto preparados y la primera vez que el jugador lo abre no da tirones (22-dic)
+    try{const mm=$('mm'),mmH=mm.hidden,T=$('title'),tH=T.hidden;mm.hidden=true;T.hidden=false;
+      const fast=()=>T.getAnimations({subtree:true}).forEach(a=>a.playbackRate=2.5);
+      bk.classList.add('open');turnLeaf($('leaf0'),true);fast();await pause(TURN_MS/2.5+120);
+      turnLeaf($('leaf1'),true);bk.classList.add('p2');fast();await pause(TURN_MS/2.5+120);
+      await frame();bookReset();T.hidden=tH;mm.hidden=mmH;await frame();}catch(e){try{bookReset();$('mm').hidden=false;}catch(_){}}
     await frame();bar(92);say('Preparando los diálogos…');
     try{const d=document.createElement('div');d.className='warming-text';d.textContent='¡Feliz Navidad! ¿Te has portado bien este año? Ñ á é í ó ú';document.body.appendChild(d);await frame();d.remove();}catch(e){}
   }
