@@ -1354,6 +1354,19 @@ body:has(#sheet:not([hidden])) #quest{opacity:0!important;pointer-events:none!im
       <button class="btn green mm-big" id="disc-ok" type="button">¡Entendido, a jugar!</button>
     </div>
   </div>
+  <div class="overlay" id="fdark" role="dialog" aria-modal="true" aria-labelledby="fd-t" hidden>
+    <div class="fd-card">
+      <div class="fd-ico" aria-hidden="true">🌙</div>
+      <h2 id="fd-t">Tu navegador está cambiando los colores</h2>
+      <p>El <b>modo oscuro</b> de este navegador oscurece los dibujos y cambia los colores del cuento. Para verlo como es de verdad:</p>
+      <ol>
+        <li><b>Samsung Internet:</b> abre el menú <b>☰</b> y quita el <b>Modo oscuro</b>. O, si prefieres dejarlo, entra en <b>Ajustes › Labs</b> y activa <b>«Usar tema oscuro del sitio web»</b>.</li>
+        <li><b>Otros navegadores:</b> quita el modo oscuro en sus ajustes, o abre el juego con <b>Chrome</b>.</li>
+      </ol>
+      <p class="fd-s">Después, vuelve a cargar la página.</p>
+      <button class="fd-btn" id="fd-ok" type="button">Jugar igualmente</button>
+    </div>
+  </div>
   <div class="overlay" id="priv" hidden role="dialog" aria-modal="true" aria-labelledby="pv-title">
     <div class="panel pv"><h2 id="pv-title">Privacidad</h2>
       <p><b>La Cabaña de la Navidad</b> es un juego creado por <b>Ignacio Egea</b>, que es su responsable (<a href="https://www.linkedin.com/in/nacho-egea" target="_blank" rel="noopener">LinkedIn</a>).</p>
@@ -2603,4 +2616,38 @@ function qlVis(){QL.el.hidden=$('hud').hidden||!!QL.done;}
 new MutationObserver(qlVis).observe($('hud'),{attributes:true,attributeFilter:['hidden']});qlVis();
 </script>
 
+<style>/* ===== Aviso modo oscuro forzado 25-dic (colores claros sobre fondo oscuro: los filtros de modo oscuro apenas los tocan) */
+#fdark{z-index:30!important;background:rgba(10,5,24,.9)!important}
+.fd-card{width:700px;box-sizing:border-box;background:#1c1036;border:3px solid #d9b25a;border-radius:22px;padding:30px 40px 32px;color:#fff1cf;
+  font-family:Fraunces,Georgia,serif;font-size:19px;line-height:1.45;text-align:left;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.fd-card h2{margin:0 0 12px;color:#f6cf6e;font-size:30px;font-style:italic;text-align:center;line-height:1.15}
+.fd-ico{text-align:center;font-size:40px;margin-bottom:4px}
+.fd-card p{margin:0 0 10px}.fd-card b{color:#ffe3a3}
+.fd-card ol{margin:0 0 10px;padding-left:26px}.fd-card li{margin-bottom:8px}
+.fd-s{font-style:italic;color:#e8d6b0}
+.fd-btn{display:block;margin:18px auto 0;padding:12px 34px;background:#2e1c52;color:#fff1cf;border:2px solid #f6cf6e;border-radius:999px;
+  font:italic 700 22px Fraunces,Georgia,serif;cursor:pointer}
+.fd-btn:hover{background:#3d2668}
+</style>
+<script>
+/* Detecta si el navegador está oscureciendo la página a la fuerza (Samsung Internet y otros): una muestra con
+   color-scheme:light y fondo Canvas solo sale oscura cuando el navegador fuerza su modo oscuro. ?avisooscuro=1 lo muestra para probar. */
+(function(){
+  function forced(){try{const d=document.createElement('div');d.style.cssText='color-scheme:light;background:Canvas;position:fixed;left:-10px;top:0;width:1px;height:1px;pointer-events:none';
+    document.body.appendChild(d);const m=(getComputedStyle(d).backgroundColor.match(/\d+/g)||[255,255,255]).map(Number);d.remove();return m[0]+m[1]+m[2]<300;}catch(e){return false;}}
+  let seen=false;try{seen=sessionStorage.getItem('fdark-ok')==='1';}catch(e){}
+  const test=/[?&]avisooscuro=1/.test(location.search)||/[?&]avisooscuro=1/.test((function(){try{return parent.location.search}catch(e){return''}})());
+  if(seen&&!test)return;
+  const t=setInterval(()=>{const mm=document.getElementById('mm'),ld=document.getElementById('loader');
+    const ready=mm&&!mm.hidden&&(!ld||!ld.isConnected||ld.hidden||getComputedStyle(ld).display==='none'||+getComputedStyle(ld).opacity<.05);
+    if(!ready)return;clearInterval(t);
+    /* Chrome y Edge modernos ya respetan color-scheme del juego y no lo oscurecen: solo se avisa en navegadores que lo ignoran */
+    const ua=navigator.userAgent,cm=+((ua.match(/Chrome\/(\d+)/)||[])[1]||0);
+    const ignora=/SamsungBrowser|Miui|XiaoMi|HuaweiBrowser|HeyTapBrowser|VivoBrowser|OppoBrowser|UCBrowser/i.test(ua)||(cm>0&&cm<96);
+    if(!(test||(ignora&&forced())))return;
+    setTimeout(()=>{const o=document.getElementById('fdark');o.hidden=false;const b=document.getElementById('fd-ok');try{b.focus({preventScroll:true});}catch(e){}
+      b.onclick=()=>{o.hidden=true;try{sessionStorage.setItem('fdark-ok','1');}catch(e){}};},500);
+  },300);
+})();
+</script>
 </body></html>
