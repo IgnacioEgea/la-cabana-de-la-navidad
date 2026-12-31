@@ -1372,6 +1372,7 @@ body:has(#sheet:not([hidden])) #quest{opacity:0!important;pointer-events:none!im
       <p><b>La Cabaña de la Navidad</b> es un juego creado por <b>Ignacio Egea</b>, que es su responsable (<a href="https://www.linkedin.com/in/nacho-egea" target="_blank" rel="noopener">LinkedIn</a>).</p>
       <ul>
         <li>No hay cuentas ni publicidad, y el juego no envía tus datos a ningún servidor: todo ocurre en este aparato.</li>
+        <li><b>Visitas</b>: para saber si el juego funciona se cuentan las visitas y los momentos de la partida a los que se llega (empezar, carta, final…) de forma anónima, con Vercel Web Analytics: sin cookies y sin tu nombre, tus respuestas ni la foto.</li>
         <li><b>Nombre, edad y respuestas</b>: solo se usan para escribir la carta durante la partida.</li>
         <li><b>Foto</b>: es opcional y necesita el permiso de un padre, madre o tutor. Se hace y se queda en este aparato; el juego no la sube a ningún sitio.</li>
         <li><b>Correo</b>: si escribes un email para mandarte la carta, se abre tu propia app de correo y eres tú quien lo envía. El email se recuerda en este navegador para la próxima vez; puedes borrarlo aquí abajo.</li>
@@ -2648,6 +2649,19 @@ new MutationObserver(qlVis).observe($('hud'),{attributes:true,attributeFilter:['
     setTimeout(()=>{const o=document.getElementById('fdark');o.hidden=false;const b=document.getElementById('fd-ok');try{b.focus({preventScroll:true});}catch(e){}
       b.onclick=()=>{o.hidden=true;try{sessionStorage.setItem('fdark-ok','1');}catch(e){}};},500);
   },300);
+})();
+</script>
+<script>
+/* Hitos anónimos para saber si la gente juega y si el juego funciona (31-dic). Se envían como visitas a /hito/... a través
+   de Vercel Web Analytics del envoltorio (index.html); sin nombres, respuestas, fotos ni ningún dato personal. Cada hito cuenta una vez por carga. */
+(function(){
+  const sent={};
+  function hito(n){if(sent[n])return;sent[n]=1;try{const va=parent!==window&&parent.va;if(typeof va==='function')va('pageview',{route:'/hito/'+n,path:'/hito/'+n});}catch(e){}}
+  window.hito=hito;
+  const N={0:'1-empieza',2:'2-ficha',3:'3-visita',4:'4-carta',5:'5-foto'};
+  const _cp=cp;cp=i=>{_cp(i);if(N[i])hito(N[i]);};
+  const _eb=endBook;endBook=(...a)=>{hito('6-fin');return _eb(...a);};
+  addEventListener('error',()=>hito('error'));addEventListener('unhandledrejection',()=>hito('error'));
 })();
 </script>
 </body></html>
